@@ -98,8 +98,9 @@ class _ProductListPageState extends State<ProductListPage> {
           ),
         ],
       ),
-      body: Consumer<ProductProvider>(
-        builder: (context, productProvider, child) {
+      body: SafeArea(
+        child: Consumer<ProductProvider>(
+          builder: (context, productProvider, child) {
           if (productProvider.isLoading) {
             return const Center(child: CircularProgressIndicator());
           }
@@ -227,7 +228,7 @@ class _ProductListPageState extends State<ProductListPage> {
                             const SliverGridDelegateWithFixedCrossAxisCount(
                           crossAxisCount: 2,
                           childAspectRatio:
-                              0.5, // Reduced further to prevent overflow on small screens
+                              0.58, // Reduced to make cards taller and prevent overflow
                           crossAxisSpacing: 12,
                           mainAxisSpacing: 12,
                         ),
@@ -241,6 +242,7 @@ class _ProductListPageState extends State<ProductListPage> {
             ],
           );
         },
+      ),
       ),
       floatingActionButton: FloatingActionButton(
         onPressed: () {
@@ -344,12 +346,12 @@ class ProductCard extends StatelessWidget {
                   ],
                 ),
               ),
-              // Product Info - Adjusted height to prevent overflow
-              Container(
-                height: 120, // Reduced height to prevent overflow on small screens
-                padding: const EdgeInsets.all(6), // Reduced padding for tighter layout
+              // Product Info - flexible layout to avoid overflow
+              Padding(
+                padding: const EdgeInsets.all(8),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
                   children: [
                     Text(
                       product.title,
@@ -361,14 +363,14 @@ class ProductCard extends StatelessWidget {
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
                     ),
-                    const SizedBox(height: 2), // Reduced spacing
+                    const SizedBox(height: 4),
                     Text(
                       product.category,
                       style: AppStyles.caption.copyWith(fontSize: 10),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                     ),
-                    const SizedBox(height: 4), // Reduced spacing
+                    const SizedBox(height: 6),
                     Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
@@ -396,7 +398,7 @@ class ProductCard extends StatelessWidget {
                         ),
                       ],
                     ),
-                    const SizedBox(height: 8), // Reduced spacing before button
+                    const SizedBox(height: 6),
                     Consumer<CartProvider>(
                       builder: (context, cartProvider, child) {
                         final isInCart = cartProvider.isInCart(product.id);

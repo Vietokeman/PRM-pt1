@@ -43,7 +43,7 @@ class CartPage extends StatelessWidget {
                     size: 64,
                     color: AppTheme.subtitleColor,
                   ),
-                  SizedBox(height: 16),
+                  SizedBox(height: 20),
                   Text(
                     'Giỏ hàng trống',
                     style: AppStyles.heading2,
@@ -279,10 +279,14 @@ class CartItemCard extends StatelessWidget {
                       ),
                     ],
                   ),
-                  const SizedBox(height: 8),
-                  Text(
-                    '\$${cartItem.totalPrice.toStringAsFixed(2)}',
-                    style: AppStyles.price.copyWith(fontSize: 16),
+                  const SizedBox(height: 4), // Reduced spacing
+                  Flexible(
+                    child: Text(
+                      '\$${cartItem.totalPrice.toStringAsFixed(2)}',
+                      style: AppStyles.price
+                          .copyWith(fontSize: 14), // Reduced font size
+                      overflow: TextOverflow.ellipsis,
+                    ),
                   ),
                 ],
               ),
