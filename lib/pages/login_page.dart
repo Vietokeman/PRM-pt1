@@ -35,9 +35,11 @@ class _LoginPageState extends State<LoginPage> {
           _passwordController.text,
         );
 
+    if (!mounted) return;
+
     setState(() => _isLoading = false);
 
-    if (success && mounted) {
+    if (success) {
       Navigator.of(context).pushReplacement(
         MaterialPageRoute(builder: (context) => const ProductListPage()),
       );
@@ -185,9 +187,9 @@ class _LoginPageState extends State<LoginPage> {
                             color: AppTheme.backgroundColor,
                             borderRadius: BorderRadius.circular(8),
                           ),
-                          child: Column(
+                          child: const Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
-                            children: const [
+                            children: [
                               Text(
                                 'Demo Credentials:',
                                 style: TextStyle(

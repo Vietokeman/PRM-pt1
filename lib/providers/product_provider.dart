@@ -17,6 +17,19 @@ class ProductProvider with ChangeNotifier {
   List<Product> _localProducts = [];
   int _nextLocalId = 1000; // Start local IDs from 1000 to avoid conflicts
 
+  // Cache for API responses
+  List<Product>? _cachedApiProducts;
+  List<String>? _cachedApiCategories;
+  DateTime? _cacheTimestamp;
+  static const Duration _cacheDuration = Duration(minutes: 5); // Cache for 5 minutes
+
+  // Clear cache when local products are modified
+  void _clearCache() {
+    _cachedApiProducts = null;
+    _cachedApiCategories = null;
+    _cacheTimestamp = null;
+  }
+
   List<Product> get products => _filteredProducts;
   List<String> get categories => _categories;
   String get selectedCategory => _selectedCategory;
@@ -42,7 +55,7 @@ class ProductProvider with ChangeNotifier {
         }
       }
     } catch (e) {
-      print('Error loading local products: $e');
+      debugPrint('Error loading local products: $e');
     }
   }
 
@@ -55,7 +68,7 @@ class ProductProvider with ChangeNotifier {
       );
       await prefs.setString('local_products', localProductsJson);
     } catch (e) {
-      print('Error saving local products: $e');
+      debugPrint('Error saving local products: $e');
     }
   }
 
@@ -68,14 +81,40 @@ class ProductProvider with ChangeNotifier {
       // Load local products first
       await _loadLocalProducts();
 
-      // Fetch from API
-      final apiProducts = await ApiService.fetchProducts();
+      // Check if we have valid cached data
+      final now = DateTime.now();
+      final hasValidCache = _cachedApiProducts != null && 
+                           _cachedApiCategories != null && 
+                           _cacheTimestamp != null &&
+                           now.difference(_cacheTimestamp!) < _cacheDuration;
+
+      List<Product> apiProducts;
+      List<String> apiCategories;
+
+      if (hasValidCache) {
+        // Use cached data
+        apiProducts = _cachedApiProducts!;
+        apiCategories = _cachedApiCategories!;
+      } else {
+        // Fetch from API in parallel for better performance
+        final results = await Future.wait([
+          ApiService.fetchProducts(),
+          ApiService.fetchCategories(),
+        ]);
+
+        apiProducts = results[0] as List<Product>;
+        apiCategories = results[1] as List<String>;
+
+        // Update cache
+        _cachedApiProducts = apiProducts;
+        _cachedApiCategories = apiCategories;
+        _cacheTimestamp = now;
+      }
 
       // Combine API products with local products
       _products = [...apiProducts, ..._localProducts];
 
-      // Fetch categories and combine with local categories
-      final apiCategories = await ApiService.fetchCategories();
+      // Combine categories
       final localCategories = _localProducts
           .map((p) => p.category)
           .toSet(); // Use Set to avoid duplicates
@@ -86,8 +125,16 @@ class ProductProvider with ChangeNotifier {
 
       _applyFilters();
     } catch (e) {
-      // If API fails but we have local products, still show them
-      if (_localProducts.isNotEmpty) {
+      // If API fails but we have cached data, use it
+      if (_cachedApiProducts != null && _cachedApiCategories != null) {
+        _products = [..._cachedApiProducts!, ..._localProducts];
+        final localCategories = _localProducts.map((p) => p.category).toSet();
+        final allCategories = <String>{..._cachedApiCategories!, ...localCategories};
+        _categories = ['All', ...allCategories.toList()..sort()];
+        _applyFilters();
+        _error = 'Using cached data. Could not refresh from server.';
+      } else if (_localProducts.isNotEmpty) {
+        // If no cache but have local products
         _products = [..._localProducts];
         final localCategories = _localProducts.map((p) => p.category).toSet();
         _categories = ['All', ...localCategories.toList()..sort()];
@@ -133,6 +180,9 @@ class ProductProvider with ChangeNotifier {
       // Save to storage
       await _saveLocalProducts();
 
+      // Clear cache since we modified local data
+      _clearCache();
+
       _applyFilters();
       notifyListeners();
 
@@ -141,7 +191,7 @@ class ProductProvider with ChangeNotifier {
         await ApiService.addProduct(product);
       } catch (e) {
         // Ignore API errors for local functionality
-        print('API add failed (expected with Fake Store API): $e');
+        debugPrint('API add failed (expected with Fake Store API): $e');
       }
     } catch (e) {
       _error = 'Failed to add product: $e';
@@ -182,12 +232,15 @@ class ProductProvider with ChangeNotifier {
       _applyFilters();
       notifyListeners();
       
+      // Clear cache since we modified local data
+      _clearCache();
+      
       // Try to call API in background (won't actually persist with Fake Store API)
       try {
         await ApiService.updateProduct(product);
       } catch (e) {
         // Ignore API errors for local functionality
-        print('API update failed (expected with Fake Store API): $e');
+        debugPrint('API update failed (expected with Fake Store API): $e');
       }
     } catch (e) {
       _error = 'Failed to update product: $e';
@@ -210,6 +263,9 @@ class ProductProvider with ChangeNotifier {
         await _saveLocalProducts();
       }
 
+      // Clear cache since we modified local data
+      _clearCache();
+
       _applyFilters();
       notifyListeners();
 
@@ -218,7 +274,7 @@ class ProductProvider with ChangeNotifier {
         await ApiService.deleteProduct(id);
       } catch (e) {
         // Ignore API errors for local functionality
-        print('API delete failed (expected with Fake Store API): $e');
+        debugPrint('API delete failed (expected with Fake Store API): $e');
       }
     } catch (e) {
       _error = 'Failed to delete product: $e';
