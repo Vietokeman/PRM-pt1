@@ -21,7 +21,8 @@ class ProductProvider with ChangeNotifier {
   List<Product>? _cachedApiProducts;
   List<String>? _cachedApiCategories;
   DateTime? _cacheTimestamp;
-  static const Duration _cacheDuration = Duration(minutes: 5); // Cache for 5 minutes
+  static const Duration _cacheDuration =
+      Duration(minutes: 5); // Cache for 5 minutes
 
   // Clear cache when local products are modified
   void _clearCache() {
@@ -83,10 +84,10 @@ class ProductProvider with ChangeNotifier {
 
       // Check if we have valid cached data
       final now = DateTime.now();
-      final hasValidCache = _cachedApiProducts != null && 
-                           _cachedApiCategories != null && 
-                           _cacheTimestamp != null &&
-                           now.difference(_cacheTimestamp!) < _cacheDuration;
+      final hasValidCache = _cachedApiProducts != null &&
+          _cachedApiCategories != null &&
+          _cacheTimestamp != null &&
+          now.difference(_cacheTimestamp!) < _cacheDuration;
 
       List<Product> apiProducts;
       List<String> apiCategories;
@@ -118,7 +119,7 @@ class ProductProvider with ChangeNotifier {
       final localCategories = _localProducts
           .map((p) => p.category)
           .toSet(); // Use Set to avoid duplicates
-      
+
       // Combine and remove duplicates
       final allCategories = <String>{...apiCategories, ...localCategories};
       _categories = ['All', ...allCategories.toList()..sort()];
@@ -129,7 +130,10 @@ class ProductProvider with ChangeNotifier {
       if (_cachedApiProducts != null && _cachedApiCategories != null) {
         _products = [..._cachedApiProducts!, ..._localProducts];
         final localCategories = _localProducts.map((p) => p.category).toSet();
-        final allCategories = <String>{..._cachedApiCategories!, ...localCategories};
+        final allCategories = <String>{
+          ..._cachedApiCategories!,
+          ...localCategories
+        };
         _categories = ['All', ...allCategories.toList()..sort()];
         _applyFilters();
         _error = 'Using cached data. Could not refresh from server.';
@@ -141,7 +145,8 @@ class ProductProvider with ChangeNotifier {
         _applyFilters();
         _error = 'Could not load API products, showing local products only.';
       } else {
-        _error = 'Failed to load products. Please check your internet connection.';
+        _error =
+            'Failed to load products. Please check your internet connection.';
       }
     }
 
@@ -204,7 +209,7 @@ class ProductProvider with ChangeNotifier {
     try {
       final mainIndex = _products.indexWhere((p) => p.id == product.id);
       final localIndex = _localProducts.indexWhere((p) => p.id == product.id);
-      
+
       if (localIndex != -1) {
         // It's a local product - update both lists
         _products[mainIndex] = product;
@@ -213,28 +218,28 @@ class ProductProvider with ChangeNotifier {
       } else if (mainIndex != -1) {
         // It's an API product - create a new local copy for editing
         final editedProduct = product.copyWith(id: _nextLocalId++);
-        
+
         // Remove the original API product
         _products.removeAt(mainIndex);
-        
+
         // Add the edited version as a local product
         _localProducts.add(editedProduct);
         _products.add(editedProduct);
         await _saveLocalProducts();
       }
-      
+
       // Update categories if needed (avoid duplicates)
       if (!_categories.contains(product.category)) {
         _categories.add(product.category);
         _categories.sort(); // Keep categories sorted
       }
-      
+
       _applyFilters();
       notifyListeners();
-      
+
       // Clear cache since we modified local data
       _clearCache();
-      
+
       // Try to call API in background (won't actually persist with Fake Store API)
       try {
         await ApiService.updateProduct(product);

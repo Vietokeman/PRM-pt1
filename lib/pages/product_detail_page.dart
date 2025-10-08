@@ -3,7 +3,6 @@ import 'package:cached_network_image/cached_network_image.dart';
 import 'package:provider/provider.dart';
 import '../models/product_model.dart';
 import '../providers/product_provider.dart';
-import '../providers/cart_provider.dart';
 import '../utils/theme.dart';
 import 'add_edit_product_page.dart';
 
@@ -162,99 +161,35 @@ class ProductDetailPage extends StatelessWidget {
             ),
           ],
         ),
-        child: Consumer<CartProvider>(
-          builder: (context, cartProvider, child) {
-            final isInCart = cartProvider.isInCart(product.id);
-            final quantity = cartProvider.getQuantity(product.id);
-            return Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                if (isInCart)
-                  Padding(
-                    padding: const EdgeInsets.only(bottom: 8),
-                    child: Row(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        IconButton(
-                          onPressed: () =>
-                              cartProvider.decreaseQuantity(product.id),
-                          icon: const Icon(Icons.remove),
-                        ),
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                              horizontal: 16, vertical: 8),
-                          decoration: BoxDecoration(
-                            border: Border.all(color: AppTheme.borderColor),
-                            borderRadius: BorderRadius.circular(8),
-                          ),
-                          child: Text(
-                            '$quantity',
-                            style: AppStyles.body1,
-                          ),
-                        ),
-                        IconButton(
-                          onPressed: () =>
-                              cartProvider.increaseQuantity(product.id),
-                          icon: const Icon(Icons.add),
-                        ),
-                      ],
+        child: Row(
+          children: [
+            Expanded(
+              child: OutlinedButton(
+                onPressed: () {
+                  Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                      builder: (context) =>
+                          AddEditProductPage(product: product),
                     ),
-                  ),
-                Row(
-                  children: [
-                    Expanded(
-                      child: OutlinedButton(
-                        onPressed: () {
-                          Navigator.push(
-                            context,
-                            MaterialPageRoute(
-                              builder: (context) =>
-                                  AddEditProductPage(product: product),
-                            ),
-                          );
-                        },
-                        child: const Text('Edit Product'),
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      flex: 2,
-                      child: ElevatedButton.icon(
-                        onPressed: () {
-                          context.read<CartProvider>().addToCart(product);
-                          ScaffoldMessenger.of(context).showSnackBar(
-                            SnackBar(
-                              content: Text(
-                                  'Đã thêm "${product.title}" vào giỏ hàng'),
-                              backgroundColor: Colors.green,
-                              duration: const Duration(seconds: 2),
-                            ),
-                          );
-                        },
-                        icon: Icon(isInCart
-                            ? Icons.shopping_cart
-                            : Icons.add_shopping_cart),
-                        label: Text(
-                            isInCart ? 'Đã thêm ($quantity)' : 'Thêm vào giỏ'),
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: ElevatedButton(
-                        onPressed: () {
-                          _showDeleteDialog(context);
-                        },
-                        style: ElevatedButton.styleFrom(
-                          backgroundColor: Colors.red,
-                        ),
-                        child: const Text('Delete'),
-                      ),
-                    ),
-                  ],
+                  );
+                },
+                child: const Text('Edit Product'),
+              ),
+            ),
+            const SizedBox(width: 8),
+            Expanded(
+              child: ElevatedButton(
+                onPressed: () {
+                  _showDeleteDialog(context);
+                },
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: Colors.red,
                 ),
-              ],
-            );
-          },
+                child: const Text('Delete'),
+              ),
+            ),
+          ],
         ),
       ),
     );
