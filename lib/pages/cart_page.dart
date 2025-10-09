@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import '../providers/cart_provider.dart';
+import '../providers/product_provider.dart';
 import '../models/cart_item_model.dart';
 import '../utils/theme.dart';
 
@@ -31,8 +32,13 @@ class CartPage extends StatelessWidget {
           ),
         ],
       ),
-      body: Consumer<CartProvider>(
-        builder: (context, cartProvider, child) {
+      body: Consumer2<CartProvider, ProductProvider>(
+        builder: (context, cartProvider, productProvider, child) {
+          // Sync cart with current product data every time the widget rebuilds
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            cartProvider.syncWithProducts(productProvider.products);
+          });
+
           if (cartProvider.cartItems.isEmpty) {
             return const Center(
               child: Column(
@@ -81,52 +87,59 @@ class CartPage extends StatelessWidget {
 
   Widget _buildCartSummary(CartProvider cartProvider) {
     return Builder(
-      builder: (context) => Container(
-        padding: const EdgeInsets.all(AppConstants.defaultPadding),
-        decoration: BoxDecoration(
-          color: Colors.white,
-          boxShadow: [
-            BoxShadow(
-              color: Colors.grey.withValues(alpha: 0.2),
-              spreadRadius: 1,
-              blurRadius: 4,
-              offset: const Offset(0, -2),
-            ),
-          ],
-        ),
-        child: Column(
-          children: [
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                const Text(
-                  'Tổng cộng:',
-                  style: AppStyles.heading2,
-                ),
-                Text(
-                  '\$${cartProvider.totalPrice.toStringAsFixed(2)}',
-                  style: AppStyles.price.copyWith(fontSize: 24),
+      builder: (context) => Consumer<ProductProvider>(
+        builder: (context, productProvider, child) {
+          final availableTotalPrice = cartProvider
+              .getTotalPriceForAvailableProducts(productProvider.products);
+          
+          return Container(
+            padding: const EdgeInsets.all(AppConstants.defaultPadding),
+            decoration: BoxDecoration(
+              color: Colors.white,
+              boxShadow: [
+                BoxShadow(
+                  color: Colors.grey.withValues(alpha: 0.2),
+                  spreadRadius: 1,
+                  blurRadius: 4,
+                  offset: const Offset(0, -2),
                 ),
               ],
             ),
-            const SizedBox(height: 16),
-            SizedBox(
-              width: double.infinity,
-              child: ElevatedButton(
-                onPressed: () {
-                  // TODO: Implement checkout functionality
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(
-                      content: Text('Tính năng thanh toán sẽ được thêm sau'),
-                      backgroundColor: AppTheme.accentColor,
+            child: Column(
+              children: [
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    const Text(
+                      'Tổng cộng:',
+                      style: AppStyles.heading2,
                     ),
-                  );
-                },
-                child: const Text('Thanh toán'),
-              ),
+                    Text(
+                      '\$${availableTotalPrice.toStringAsFixed(2)}',
+                      style: AppStyles.price.copyWith(fontSize: 24),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 16),
+                SizedBox(
+                  width: double.infinity,
+                  child: ElevatedButton(
+                    onPressed: () {
+                      // TODO: Implement checkout functionality
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        const SnackBar(
+                          content: Text('Hẹn thầy ở PT3 !'),
+                          backgroundColor: AppTheme.accentColor,
+                        ),
+                      );
+                    },
+                    child: const Text('Thanh toán'),
+                  ),
+                ),
+              ],
             ),
-          ],
-        ),
+          );
+        },
       ),
     );
   }
@@ -207,28 +220,44 @@ class CartItemCard extends StatelessWidget {
 
               // Product Details
               Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      cartItem.product.title,
-                      style: AppStyles.body1.copyWith(
-                        fontWeight: FontWeight.w600,
-                      ),
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                    const SizedBox(height: 4),
-                    Text(
-                      cartItem.product.category,
-                      style: AppStyles.caption,
-                    ),
-                    const SizedBox(height: 8),
-                    Text(
-                      '\$${cartItem.product.price.toStringAsFixed(2)}',
-                      style: AppStyles.price,
-                    ),
-                  ],
+                child: Consumer<ProductProvider>(
+                  builder: (context, productProvider, child) {
+                    final isAvailable = productProvider.products
+                        .any((p) => p.id == cartItem.product.id);
+                    
+                    return Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          isAvailable
+                              ? cartItem.product.title
+                              : 'Sản phẩm không có sẵn',
+                          style: AppStyles.body1.copyWith(
+                            fontWeight: FontWeight.w600,
+                            color: isAvailable ? null : Colors.grey,
+                          ),
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                        const SizedBox(height: 4),
+                        Text(
+                          isAvailable ? cartItem.product.category : '',
+                          style: AppStyles.caption.copyWith(
+                            color: isAvailable ? null : Colors.grey,
+                          ),
+                        ),
+                        const SizedBox(height: 8),
+                        Text(
+                          isAvailable
+                              ? '\$${cartItem.product.price.toStringAsFixed(2)}'
+                              : 'N/A',
+                          style: AppStyles.price.copyWith(
+                            color: isAvailable ? null : Colors.grey,
+                          ),
+                        ),
+                      ],
+                    );
+                  },
                 ),
               ),
 
@@ -243,50 +272,80 @@ class CartItemCard extends StatelessWidget {
                     constraints: const BoxConstraints(),
                   ),
                   const Spacer(),
-                  Row(
-                    children: [
-                      IconButton(
-                        onPressed: () {
-                          context
-                              .read<CartProvider>()
-                              .decreaseQuantity(cartItem.product.id);
-                        },
-                        icon: const Icon(Icons.remove),
-                        padding: EdgeInsets.zero,
-                        constraints: const BoxConstraints(),
-                      ),
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                            horizontal: 12, vertical: 4),
-                        decoration: BoxDecoration(
-                          border: Border.all(color: AppTheme.borderColor),
-                          borderRadius: BorderRadius.circular(4),
-                        ),
-                        child: Text(
-                          '${cartItem.quantity}',
-                          style: AppStyles.body1,
-                        ),
-                      ),
-                      IconButton(
-                        onPressed: () {
-                          context
-                              .read<CartProvider>()
-                              .increaseQuantity(cartItem.product.id);
-                        },
-                        icon: const Icon(Icons.add),
-                        padding: EdgeInsets.zero,
-                        constraints: const BoxConstraints(),
-                      ),
-                    ],
+                  Consumer<ProductProvider>(
+                    builder: (context, productProvider, child) {
+                      final isAvailable = productProvider.products
+                          .any((p) => p.id == cartItem.product.id);
+                      
+                      return Row(
+                        children: [
+                          IconButton(
+                            onPressed: isAvailable
+                                ? () {
+                                    context
+                                        .read<CartProvider>()
+                                        .decreaseQuantity(cartItem.product.id);
+                                  }
+                                : null,
+                            icon: Icon(
+                              Icons.remove,
+                              color: isAvailable ? null : Colors.grey,
+                            ),
+                            padding: EdgeInsets.zero,
+                            constraints: const BoxConstraints(),
+                          ),
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 12, vertical: 4),
+                            decoration: BoxDecoration(
+                              border: Border.all(color: AppTheme.borderColor),
+                              borderRadius: BorderRadius.circular(4),
+                            ),
+                            child: Text(
+                              '${cartItem.quantity}',
+                              style: AppStyles.body1.copyWith(
+                                color: isAvailable ? null : Colors.grey,
+                              ),
+                            ),
+                          ),
+                          IconButton(
+                            onPressed: isAvailable
+                                ? () {
+                                    context
+                                        .read<CartProvider>()
+                                        .increaseQuantity(cartItem.product.id);
+                                  }
+                                : null,
+                            icon: Icon(
+                              Icons.add,
+                              color: isAvailable ? null : Colors.grey,
+                            ),
+                            padding: EdgeInsets.zero,
+                            constraints: const BoxConstraints(),
+                          ),
+                        ],
+                      );
+                    },
                   ),
                   const SizedBox(height: 4), // Reduced spacing
-                  Flexible(
-                    child: Text(
-                      '\$${cartItem.totalPrice.toStringAsFixed(2)}',
-                      style: AppStyles.price
-                          .copyWith(fontSize: 14), // Reduced font size
-                      overflow: TextOverflow.ellipsis,
-                    ),
+                  Consumer<ProductProvider>(
+                    builder: (context, productProvider, child) {
+                      final isAvailable = productProvider.products
+                          .any((p) => p.id == cartItem.product.id);
+                      
+                      return Flexible(
+                        child: Text(
+                          isAvailable
+                              ? '\$${cartItem.totalPrice.toStringAsFixed(2)}'
+                              : 'N/A',
+                          style: AppStyles.price.copyWith(
+                            fontSize: 14,
+                            color: isAvailable ? null : Colors.grey,
+                          ),
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      );
+                    },
                   ),
                 ],
               ),

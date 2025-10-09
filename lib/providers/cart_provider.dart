@@ -17,6 +17,13 @@ class CartProvider with ChangeNotifier {
   double get totalPrice =>
       _cartItems.fold(0.0, (sum, item) => sum + item.totalPrice);
 
+  // Calculate total price only for available products
+  double getTotalPriceForAvailableProducts(List<Product> availableProducts) {
+    return _cartItems
+        .where((item) => availableProducts.any((p) => p.id == item.product.id))
+        .fold(0.0, (sum, item) => sum + item.totalPrice);
+  }
+
   // Load cart from storage
   Future<void> loadCart() async {
     try {
@@ -132,5 +139,45 @@ class CartProvider with ChangeNotifier {
               rating: Rating(rate: 0, count: 0))),
     );
     return item.product.id == 0 ? 0 : item.quantity;
+  }
+
+  // Sync cart items with current product data
+  void syncWithProducts(List<Product> currentProducts) {
+    bool hasChanges = false;
+
+    for (int i = 0; i < _cartItems.length; i++) {
+      final cartItem = _cartItems[i];
+      final currentProduct = currentProducts.firstWhere(
+        (p) => p.id == cartItem.product.id,
+        orElse: () => Product(
+          id: 0,
+          title: '',
+          price: 0,
+          description: '',
+          category: '',
+          image: '',
+          rating: Rating(rate: 0, count: 0),
+        ),
+      );
+
+      // If product still exists, update it with latest data
+      if (currentProduct.id != 0) {
+        // Check if product data has changed
+        if (cartItem.product.title != currentProduct.title ||
+            cartItem.product.price != currentProduct.price ||
+            cartItem.product.image != currentProduct.image ||
+            cartItem.product.category != currentProduct.category) {
+          _cartItems[i] = cartItem.copyWith(product: currentProduct);
+          hasChanges = true;
+        }
+      }
+      // If product was deleted, we keep it in cart but mark as unavailable
+      // (the UI will handle displaying it as unavailable)
+    }
+
+    if (hasChanges) {
+      _saveCart();
+      notifyListeners();
+    }
   }
 }
